@@ -32,7 +32,53 @@ if errorlevel 1 (
     echo [OK] Ollama running.
 )
 
-:: Activate venv and start backend
+:: ── Auto-install missing dependencies (F: drive only) ────────────────────────
+set "SCRIPT_DRIVE=%~d0"
+if /i "%SCRIPT_DRIVE%"=="F:" (
+    echo.
+    echo  [F: drive detected] Checking required files...
+
+    :: Backend venv
+    if not exist "%~dp0backend\venv\Scripts\activate" (
+        echo  [MISSING] backend\venv — creating virtual environment...
+        pushd "%~dp0backend"
+        python -m venv venv
+        if errorlevel 1 ( echo [ERROR] venv creation failed. & pause & exit /b 1 )
+        call venv\Scripts\activate
+        pip install --upgrade pip --quiet
+        pip install -r requirements.txt
+        if errorlevel 1 ( echo [ERROR] pip install failed. & pause & exit /b 1 )
+        popd
+        echo  [OK] Python dependencies installed.
+    ) else (
+        echo  [OK] backend\venv found.
+    )
+
+    :: Backend .env
+    if not exist "%~dp0backend\.env" (
+        echo  [MISSING] backend\.env — copying from .env.example...
+        copy "%~dp0backend\.env.example" "%~dp0backend\.env" >nul
+        echo  [OK] .env created. Edit backend\.env before running in production.
+    ) else (
+        echo  [OK] backend\.env found.
+    )
+
+    :: Frontend node_modules
+    if not exist "%~dp0frontend\node_modules" (
+        echo  [MISSING] frontend\node_modules — running npm install...
+        pushd "%~dp0frontend"
+        call npm install
+        if errorlevel 1 ( echo [ERROR] npm install failed. & pause & exit /b 1 )
+        popd
+        echo  [OK] Node.js dependencies installed.
+    ) else (
+        echo  [OK] frontend\node_modules found.
+    )
+) else (
+    echo  [INFO] Not on F: drive — skipping dependency auto-install.
+)
+
+:: ── Start services ────────────────────────────────────────────────────────────
 echo.
 echo  Starting backend on http://localhost:8000 ...
 start "SalonAI Backend" cmd /k "cd /d %~dp0backend && venv\Scripts\activate && uvicorn main:app --host 0.0.0.0 --port 8000"
